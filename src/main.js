@@ -11,6 +11,7 @@ import {
   RING_RADIUS,
   RADIUS,
 } from './race.js'
+import { bindTouch, vibrate } from './touch.js'
 import { createView } from './view.js'
 import { enable, effect, roll } from './audio.js'
 
@@ -21,6 +22,15 @@ const keys = new Set()
 let mode = 'menu',
   race = newRace(),
   aim = null
+const releaseTouch = bindTouch(canvas, {
+  position: () => aim ?? race.x,
+  aim: (x) => {
+    aim = x
+  },
+  jump: () => {
+    race.buffer = 0.12
+  },
+})
 let selected = 0,
   sound = true
 try {
@@ -67,7 +77,9 @@ let last = performance.now(),
   accumulator = 0
 function change(value) {
   document.activeElement.blur()
+  releaseTouch()
   keys.clear()
+  race.buffer = 0
   aim = null
   mode = document.body.dataset.mode = value
   last = performance.now()
@@ -117,8 +129,15 @@ $('start').onclick = $('resume').onclick = start
 $('back').onclick = () => change('menu')
 $('sound').onclick = toggleSound
 $('pause').onclick = () => change('paused')
-window.addEventListener('blur', () => {
+function pauseRace() {
   if (mode === 'race') change('paused')
+}
+window.addEventListener('blur', pauseRace)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseRace()
+})
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  if (document.body.classList.contains('touch')) pauseRace()
 })
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
@@ -146,16 +165,17 @@ window.addEventListener('keydown', (e) => {
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 canvas.addEventListener('mousemove', (e) => {
-  if (mode === 'race' && !keys.size && e.movementX) {
+  if (mode === 'race' && !e.sourceCapabilities?.firesTouchEvents && !keys.size && e.movementX) {
     aim = EDGE * ((2 * e.clientX) / innerWidth - 1)
   }
 })
 canvas.addEventListener('mousedown', (e) => {
-  if (e.button === 0 && mode === 'race') race.buffer = 0.12
+  if (e.button === 0 && mode === 'race' && !e.sourceCapabilities?.firesTouchEvents) race.buffer = 0.12
 })
 
 function feedback(event) {
   effect(event, race.combo)
+  vibrate(event)
   if (event === 'land' || event === 'jump') return
   const hit = event === 'hit',
     miss = event === 'miss'
@@ -205,6 +225,13 @@ function updateHud() {
   $('ball').style.left = 50 + (50 * race.x) / EDGE + '%'
   $('ball').style.transform = 'translate(-50%, -50%) rotate(' + race.z / RADIUS + 'rad)'
   const jump = gate?.y > 3 && gate.z - race.z < race.speed * 0.69 && race.y === 0
+  if (document.body.classList.contains('touch')) {
+    $('steer-pad').style.setProperty('--position', race.x / EDGE)
+    $('jump-pad').classList.toggle('ready', jump)
+    $('tip').textContent = jump ? 'ジャンプ！' : ''
+    $('tip').style.opacity = jump ? 1 : 0
+    return
+  }
   $('tip').textContent = jump ? 'SPACE　ジャンプ！' : 'A / D で移動　　SPACE でジャンプ　　R でリトライ'
   $('tip').style.opacity = jump || race.time < 4 ? 1 : 0
 }

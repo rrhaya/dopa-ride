@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { createServer, preview } from 'vite'
 import { courses, EDGE, FINISH } from '../src/race.js'
 
 const eclipse = process.argv.includes('--eclipse')
 const { gates } = courses[eclipse ? 1 : 0]
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
-await server.listen()
+const built = process.argv.includes('--built')
+const local = { host: '127.0.0.1', port: 0 }
+const server = built
+  ? await preview({ base: '/dopa-ride/', preview: local, logLevel: 'error' })
+  : await createServer({ server: local, logLevel: 'error' })
+if (!built) await server.listen()
 let browser
 try {
   browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -120,5 +124,6 @@ try {
   console.log('Input, pause, retry, results, best time persistence and browser errors checked.')
 } finally {
   await browser?.close()
-  await server.close()
+  if (built) server.httpServer.close()
+  else await server.close()
 }

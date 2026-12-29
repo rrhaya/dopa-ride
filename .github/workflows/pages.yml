@@ -1,19 +1,18 @@
-name: Publish RIFT RUSH to GitHub Pages
+name: Verify RIFT RUSH and publish main
 
 on:
   push:
-    branches: [main]
+    branches: [poc, main]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -27,14 +26,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm test
-      - run: npm run build -- --base=/dopa-ride/
+      - name: Verify physics, touch controls and desktop play
+        run: npm run verify
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
