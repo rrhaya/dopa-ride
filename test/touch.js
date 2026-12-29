@@ -34,7 +34,24 @@ try {
     assert.ok(!(await page.locator('kbd').first().isVisible()))
     const input = await page.context().newCDPSession(page)
     const finger = (id, x) => ({ id, x, y: height * 0.81 })
-    const touch = (type, ...touchPoints) => input.send('Input.dispatchTouchEvent', { type, touchPoints })
+    // The compositor may coalesce pointer movement after CDP acknowledges dispatch.
+    // Only start the next physics frame once the canvas actually received the move.
+    const touch = async (type, ...touchPoints) => {
+      if (type === 'touchMove') {
+        await page.evaluate(() => {
+          window.moved = false
+          document.querySelector('#world').addEventListener(
+            'pointermove',
+            () => {
+              window.moved = true
+            },
+            { once: true },
+          )
+        })
+      }
+      await input.send('Input.dispatchTouchEvent', { type, touchPoints })
+      if (type === 'touchMove') await page.waitForFunction(() => window.moved)
+    }
     const origin = width * 0.245
     const left = (x) => finger(1, origin + (x * dragRange(width)) / EDGE)
     const right = finger(2, width * 0.81)
@@ -57,7 +74,7 @@ try {
       )
     }
 
-    // Drag far enough to pass the second ring. A spurious jump on release would miss gate 1.
+    // Check cancellation, pause and re-grab before restarting the run.
     await touch('touchStart', left(0))
     await touch('touchMove', left(3.4))
     await page.waitForFunction(() => parseFloat(document.querySelector('#ball').style.left) > 66)
@@ -86,22 +103,43 @@ try {
       await waitMode('race')
       assert.equal(await page.locator('.pad.pressed').count(), 0)
     } else {
-      // SUNSET. Keep one finger down across all steering changes and jump with a second.
+      // Advance the real game in fixed browser-clock increments. A slow GPU must not
+      // consume the jump window while Chrome is delivering the two touch events.
+      const start = Date.now()
+      await page.clock.install({ time: start })
+      await page.clock.pauseAt(start + 1000)
+      await page.reload()
       await tap('start')
+      const advanceTo = async (metersLeft) => {
+        for (let i = 0; i < 50; i++) {
+          await page.clock.fastForward(80)
+          if (Number.parseInt(await page.locator('#remain').textContent()) <= metersLeft) return
+        }
+        throw new Error('Race stopped before ' + metersLeft + ' m remaining')
+      }
+      const checkChain = async (expected) => {
+        const hud = await page.locator('#hud').innerText()
+        assert.equal(await page.locator('#chain').textContent(), String(expected), hud)
+      }
       await touch('touchStart', left(0))
-      await waitChain(1)
+      await advanceTo(1680)
+      await checkChain(1)
       await touch('touchMove', left(-3.9))
-      await waitChain(2)
+      await advanceTo(1622)
+      await checkChain(2)
       await touch('touchMove', left(0))
-      await waitChain(3)
+      await advanceTo(1564)
+      await checkChain(3)
       await touch('touchMove', left(3.9))
-      await waitChain(4)
-      await page.waitForFunction(() => document.getElementById('jump-pad').classList.contains('ready'))
-      await page.waitForFunction(() => parseInt(document.getElementById('remain').textContent) <= 1468)
+      await advanceTo(1506)
+      await checkChain(4)
+      await advanceTo(1468)
+      assert.ok(await page.locator('#jump-pad.ready').isVisible())
       await touch('touchStart', left(3.9), right)
       await touch('touchMove', left(2), right)
       assert.equal(await page.locator('.pad.pressed').count(), 2)
-      await waitChain(5)
+      await advanceTo(1448)
+      await checkChain(5)
       await touch('touchEnd')
       assert.equal(await page.locator('.pad.pressed').count(), 0)
       assert.equal(await page.locator('#notice').textContent(), 'PERFECT!')
