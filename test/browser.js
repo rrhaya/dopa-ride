@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
-import { gates, EDGE, FINISH } from '../src/race.js'
+import { courses, EDGE, FINISH } from '../src/race.js'
+
+const eclipse = process.argv.includes('--eclipse')
+const { gates } = courses[eclipse ? 1 : 0]
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 await server.listen()
@@ -21,6 +24,7 @@ try {
   const screenshot = async (name) => {
     if (process.argv.includes('--screenshots')) await page.screenshot({ path: name + '.png' })
   }
+  if (eclipse) await page.locator('#courses button').last().click()
   await page.locator('#sound').click()
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false')
   await page.keyboard.press('m')
@@ -40,12 +44,14 @@ try {
   await waitFor('race')
   await page.keyboard.press('r')
   await page.waitForFunction(() => document.querySelector('#chain').textContent === '1')
-  await page.mouse.move(550 * (1 + gates[1].x / EDGE), 390)
-  await page.waitForFunction(() => document.querySelector('#chain').textContent === '2')
+  if (!eclipse) {
+    await page.mouse.move(550 * (1 + gates[1].x / EDGE), 390)
+    await page.waitForFunction(() => document.querySelector('#chain').textContent === '2')
+  }
   const begin = Date.now()
   // Drive via DOM mouse and keyboard events from the visible distance/speed only.
   await page.evaluate(
-    ({ gates, EDGE, FINISH }) => {
+    ({ gates, FINISH }) => {
       let next = 1,
         jumped = -1,
         targeted = 1
@@ -57,12 +63,12 @@ try {
         const gate = gates[next]
         if (!gate) return
         const canvas = document.querySelector('canvas')
-        if (targeted !== next) {
+        if (targeted !== next || gate.travel) {
           targeted = next
           canvas.dispatchEvent(
             new MouseEvent('mousemove', {
               movementX: 1,
-              clientX: (innerWidth * (1 + gate.x / EDGE)) / 2,
+              clientX: (innerWidth * parseFloat(document.querySelector('#target').style.left)) / 100,
               clientY: innerHeight / 2,
             }),
           )
@@ -76,7 +82,7 @@ try {
       }
       drive()
     },
-    { gates, EDGE, FINISH },
+    { gates, FINISH },
   )
   if (process.argv.includes('--screenshots')) {
     await page.waitForFunction(() => parseInt(document.querySelector('#remain').textContent) < 1480)
@@ -93,7 +99,7 @@ try {
       ]),
     ),
   )
-  console.log('Chrome finish', result, 'wall time after gate 2:', (Date.now() - begin) / 1000)
+  console.log('Chrome finish', result, 'wall time during auto steer:', (Date.now() - begin) / 1000)
   await screenshot('finish')
   assert.equal(result.rings, '29 / 29')
   assert.equal(result.hits, '0')
@@ -104,7 +110,10 @@ try {
   await page.locator('#pause').click()
   await page.locator('#back').click()
   await waitFor('menu')
+  await page.keyboard.press(eclipse ? '1' : '2')
+  assert.equal(await read('best'), '--.--')
   await page.reload()
+  if (eclipse) await page.keyboard.press('2')
   await page.waitForFunction(() => document.getElementById('best').textContent !== '--.--')
   assert.equal(await read('best'), result.best)
   assert.deepEqual(errors, [])

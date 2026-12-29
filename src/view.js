@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { gates, HEIGHT, FINISH, RING_RADIUS } from './race.js'
+import { courses, ringX, HEIGHT, FINISH, RING_RADIUS } from './race.js'
 import { sky } from './sky.js'
 import { createRush } from './rush.js'
 import { makeCity, makeRoad, rails, overpasses } from './world.js'
@@ -11,7 +11,7 @@ const vertex = `
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   }`
 
-function makeRing() {
+function makeRing(sliding = false) {
   const group = new THREE.Group()
   const frame = new THREE.Mesh(
     new THREE.TorusGeometry(RING_RADIUS + 0.14, 0.164, 10, 96),
@@ -21,13 +21,14 @@ function makeRing() {
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(6.6, 6.6),
     new THREE.ShaderMaterial({
-      uniforms: { clock: { value: 0 } },
+      uniforms: { clock: { value: 0 }, sliding: { value: sliding } },
       transparent: true,
       depthWrite: false,
       vertexShader: vertex,
       fragmentShader: `
       varying vec2 v;
       uniform float clock;
+      uniform bool sliding;
       void main(){
         vec2 p = (v-.5)*6.6;
         float a = atan(p.y,p.x);
@@ -52,6 +53,13 @@ function makeRing() {
         float flare=pow(max(0.,cos(a*3.-clock*2.2)),12.)*exp(-d*3.8);
         c+=vec3(.73,.33,.18)*flare;
         opacity+=flare*.58;
+        if(sliding){
+          float tip = abs(abs(p.x)+abs(p.y)*.78-2.94);
+          if (tip<.11 && abs(p.y)<.5) {
+            c=vec3(.94,1.,.53); opacity=1.;
+          }
+          if (abs(r-2.41)<.028) {c=vec3(.88,1.,.26); opacity=1.;}
+        }
         gl_FragColor=vec4(c,min(1.,opacity));
       }`,
     }),
@@ -122,33 +130,50 @@ export function createView(canvas) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const finish = makeFinish()
   const template = makeRing()
-  const props = gates.map((g) => {
-    const group = new THREE.Group()
-    const ring = template.clone()
-    ring.position.set(g.x, g.y, 0)
-    group.add(ring, ...g.blocks.map(makeBlock))
-    scene.add(group)
-    return group
-  })
+  const moving = makeRing(true)
+  const layouts = new Map(
+    courses.map((course) => {
+      const layer = new THREE.Group()
+      course.gates.forEach((gate) => {
+        const group = new THREE.Group()
+        const ring = (gate.travel ? moving : template).clone()
+        ring.position.set(gate.x, gate.y, 0)
+        group.add(ring, ...gate.blocks.map(makeBlock))
+        layer.add(group)
+      })
+      scene.add(layer)
+      return [course, layer]
+    }),
+  )
   const demo = template.clone()
+  const slidingDemo = moving.clone()
   const demoWall = makeBlock({ x: 6.32, w: 3.1, h: 2.7 })
-  scene.add(demo, demoWall, finish)
+  scene.add(demo, slidingDemo, demoWall, finish)
   let wasMenu,
+    previousCourse,
     width,
     height,
     roll = 0,
     bounce = 0,
     airborne = false
   function render(r, menu, t, dt) {
-    if (width !== innerWidth || height !== innerHeight || menu !== wasMenu) {
+    const night = r.course === courses[1]
+    const gates = r.course.gates
+    if (
+      r.course !== previousCourse ||
+      width !== innerWidth ||
+      height !== innerHeight ||
+      menu !== wasMenu
+    ) {
       width = innerWidth
       height = innerHeight
       wasMenu = menu
+      previousCourse = r.course
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, Math.sqrt(3200000 / (width * height))))
       renderer.setSize(width, height, false)
       camera.aspect = width / height
       scene.background?.dispose()
-      scene.background = sky(camera.aspect, menu && camera.aspect > 1)
+      scene.background = sky(camera.aspect, menu && camera.aspect > 1, night)
     }
     const wide = camera.aspect > 1
     const speed = (r.speed - 32) / 23
@@ -175,8 +200,12 @@ export function createView(canvas) {
       (menu ? 64 : 68 + speed * 8 + (motion ? 3 * r.boost + kick * (5 + 2 * stage) : 0)) +
       (wide ? 0 : 12)
     camera.setViewOffset(width, height, menu && wide ? -width * 0.106 : 0, 0, width, height)
-    demo.visible = demoWall.visible = menu
+    demo.visible = menu && !night
+    demoWall.visible = menu
+    slidingDemo.visible = menu && night
     demo.position.set(wide ? 0.66 : 0, 2.07, -10.6)
+    slidingDemo.position.copy(demo.position)
+    if (!reduced.matches) slidingDemo.position.x += 0.38 * Math.sin(t * 1.6) - 0.34
     demoWall.position.z = -13.7
     city.distanceRun.value = road.distanceRun.value = distance
     fence.position.z = distance % 10
@@ -193,14 +222,18 @@ export function createView(canvas) {
     road.player.value = r.x
     finish.position.z = distance - FINISH
     finish.visible = !menu && finish.position.z > -180
-    props.forEach((group, i) => {
+    layouts.forEach((layer, course) => (layer.visible = !menu && course === r.course))
+    layouts.get(r.course).children.forEach((group, i) => {
       const z = gates[i].z - distance
       group.visible = !menu && i >= r.next && z < 162 && z > 0.12
-      if (group.visible) group.position.z = -z
+      if (group.visible) {
+        group.position.z = -z
+        group.children[0].position.x = ringX(gates[i], r.time)
+      }
     })
     const next = gates[r.next]
     road.gate.value.set(
-      menu ? demo.position.x : (next?.x ?? 0),
+      menu ? (night ? slidingDemo : demo).position.x : next ? ringX(next, r.time) : 0,
       menu ? 10.6 : next ? next.z - distance : -50,
     )
     road.boost.value = r.boost
@@ -212,6 +245,7 @@ export function createView(canvas) {
       menu ? 13.7 : road.gate.value.y,
     )
     template.children[1].material.uniforms.clock.value = reduced.matches ? 0 : menu ? t : r.time
+    moving.children[1].material.uniforms.clock.value = template.children[1].material.uniforms.clock.value
     renderer.render(scene, camera)
   }
   return render

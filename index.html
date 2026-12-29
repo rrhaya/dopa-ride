@@ -55,7 +55,10 @@
       </div>
     </header>
     <main id="intro">
-      <div class="kicker"><i></i>TIME ATTACK <span>//</span> 1,740 M</div>
+      <div id="courses" role="group" aria-label="コース選択">
+        <button aria-pressed="true" title="サンセット（1）">01　SUNSET</button>
+        <button aria-pressed="false" title="エクリプス（2）">02　ECLIPSE</button>
+      </div>
       <h1 aria-label="RIFT RUSH">
         <svg viewBox="0 0 505 230" role="img" aria-hidden="true">
           <defs>
@@ -95,7 +98,10 @@
           </g>
         </svg>
       </h1>
-      <p>リングの中心を狙って連続加速。<br />障害物をかわし、最速タイムを叩き出せ。</p>
+      <p>
+        <span id="description">リングの中心を狙って連続加速。</span
+        ><br />障害物をかわし、最速タイムを叩き出せ。
+      </p>
       <button class="action" id="start"><span class="play"></span>スタート<kbd>SPACE</kbd></button>
     </main>
     <footer>

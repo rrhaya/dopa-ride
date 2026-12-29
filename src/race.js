@@ -42,6 +42,38 @@ const pattern = [
   [4, 'middle'],
   [0, 'both'],
 ]
+// Eclipse introduces sliding gates gradually. The third value is travel either side in metres.
+const eclipse = [
+  [0],
+  [2.5, 'left', 1.8],
+  [4, 'jump'],
+  [0, null, 2.6],
+  [-4, 'middle'],
+  [-3, 'right', 1.6],
+  [0, 'jump'],
+  [3.9, 'middle'],
+  [2, 'left', 1.9],
+  [-2, 'right', 2.2],
+  [-4, 'jump'],
+  [0, 'both'],
+  [3, 'left', 2],
+  [4, 'middle'],
+  [0, null, 2.9],
+  [-3, 'jump'],
+  [-4, 'middle'],
+  [-2.6, 'right', 2],
+  [1.8, 'left', 1.9],
+  [4, 'jump'],
+  [0, null, 2.6],
+  [-4, 'middle'],
+  [-2, 'jump'],
+  [0, null, 2.9],
+  [4, 'middle'],
+  [3.2, 'left', 1.8],
+  [0, 'jump'],
+  [-2, 'right', 2],
+  [0, 'both'],
+]
 const walls = {
   right: [[4.2, 4.5]],
   left: [[-4.2, 4.5]],
@@ -51,16 +83,33 @@ const walls = {
     [5.3, 4.9],
   ],
 }
-export const gates = pattern.map(([x, type], i) => ({
-  x,
-  z: 60 + i * 58,
-  y: type === 'jump' ? HEIGHT + 2 : HEIGHT,
-  blocks:
-    type === 'jump' ? [{ x, w: 6, h: HURDLE }] : (walls[type] || []).map(([x, w]) => ({ x, w, h: 4.6 })),
-}))
+function layout(rows) {
+  return rows.map(([x, type, travel = 0], i) => ({
+    travel,
+    x,
+    z: 60 + i * 58,
+    y: type === 'jump' ? HEIGHT + 2 : HEIGHT,
+    blocks:
+      type === 'jump'
+        ? [{ x, w: 6, h: HURDLE }]
+        : (walls[type] || []).map(([x, w]) => ({ x, w, h: 4.6 })),
+  }))
+}
 
-export function newRace() {
+export const gates = layout(pattern)
+export const courses = [
+  { name: 'SUNSET', gates, key: 'rift-rush:best:v1' },
+  { name: 'ECLIPSE', gates: layout(eclipse), key: 'rift-rush:best:eclipse:v1' },
+]
+
+// Use simulation time for the mesh, guide, and collision plane, including after a pause.
+export function ringX(gate, time) {
+  return gate.travel ? gate.x + gate.travel * Math.sin(1.55 * time + gate.z * 0.12) : gate.x
+}
+
+export function newRace(course = courses[0]) {
   return {
+    course,
     x: 0,
     y: 0,
     z: 0,
@@ -113,10 +162,10 @@ export function step(r, input, emit = () => {}) {
   }
   r.time += Math.min(dt, (FINISH - r.z) / r.speed)
   r.z = Math.min(FINISH, r.z + r.speed * dt)
-  const gate = gates[r.next]
+  const gate = r.course.gates[r.next]
   if (!gate || r.z < gate.z) return
   r.next++
-  const offset = Math.hypot(r.x - gate.x, r.y + HEIGHT - gate.y)
+  const offset = Math.hypot(r.x - ringX(gate, r.time), r.y + HEIGHT - gate.y)
   if (gate.blocks.some((b) => Math.abs(r.x - b.x) < b.w / 2 + RADIUS && r.y < b.h)) {
     r.hits++
     r.combo = r.boost = 0

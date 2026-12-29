@@ -140,15 +140,23 @@ button {
   letter-spacing: 0.18em;
   gap: 1em;
 }
-.kicker i {
-  width: 3em;
-  height: 2px;
-  background: currentColor;
-  box-shadow: 0 0 10px #04ffef80;
+#courses {
+  display: flex;
+  gap: 1.55em;
+  font: 900 clamp(10px, 1.5vh, 18px) var(--type);
 }
-.kicker span {
-  opacity: 0.58;
-  letter-spacing: 0;
+#courses button {
+  letter-spacing: 0.075em;
+  color: #c6c4ec;
+  border-bottom: 2px solid #aaa3f044;
+  padding: 0.7em 0.25em;
+  white-space: nowrap;
+}
+#courses button[aria-pressed='true'],
+#courses button:hover {
+  color: var(--accent);
+  border-color: currentColor;
+  text-shadow: 0 0 16px #11fffa77;
 }
 h1 {
   margin: 2.5vh 0 0 -1%;

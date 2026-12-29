@@ -1,5 +1,16 @@
 import './style.css'
-import { newRace, step, FINISH, gates, STEP, EDGE, TOP_SPEED, RING_RADIUS, RADIUS } from './race.js'
+import {
+  newRace,
+  step,
+  FINISH,
+  courses,
+  ringX,
+  STEP,
+  EDGE,
+  TOP_SPEED,
+  RING_RADIUS,
+  RADIUS,
+} from './race.js'
 import { createView } from './view.js'
 import { enable, effect, roll } from './audio.js'
 
@@ -10,16 +21,34 @@ const keys = new Set()
 let mode = 'menu',
   race = newRace(),
   aim = null
-let best = 0,
+let selected = 0,
   sound = true
 try {
-  best = Number(localStorage.getItem('rift-rush:best:v1')) || 0
   sound = localStorage.getItem('rift-rush:sound') !== 'off'
 } catch {
   /* Storage may be disabled. */
 }
 
+const bests = courses.map(({ key }) => {
+  try {
+    return Number(localStorage.getItem(key)) || 0
+  } catch {
+    return 0
+  }
+})
+const buttons = document.querySelectorAll('#courses button')
+function selectCourse(index) {
+  selected = index
+  race = newRace(courses[index])
+  buttons.forEach((button, i) => button.setAttribute('aria-pressed', i === selected))
+  $('description').textContent = selected
+    ? '左右に動くリングを先読みしよう。'
+    : 'リングの中心を狙って連続加速。'
+  showOptions()
+}
+buttons.forEach((button, i) => (button.onclick = () => selectCourse(i)))
 function showOptions() {
+  const best = bests[selected]
   $('sound').setAttribute('aria-pressed', sound)
   $('best').textContent = best ? best.toFixed(2) : '--.--'
 }
@@ -44,7 +73,7 @@ function change(value) {
   last = performance.now()
   accumulator = 0
   if (mode !== 'race') roll(0, 0)
-  if (mode === 'menu') race = newRace()
+  if (mode === 'menu') race = newRace(courses[selected])
   if (mode === 'paused') {
     $('status').textContent = '一時停止'
     $('headline').textContent = 'PAUSED'
@@ -55,7 +84,7 @@ function change(value) {
 function start() {
   enable(sound)
   if (mode !== 'paused') {
-    race = newRace()
+    race = newRace(courses[selected])
     effect('start')
     for (const el of [$('flash'), $('notice')]) el.getAnimations().forEach((a) => a.cancel())
     $('notice').textContent = ''
@@ -66,17 +95,18 @@ function start() {
 function finish() {
   change('finished')
   effect('finish')
+  const best = bests[selected]
   const record = !best || race.time < best
   if (record) {
-    best = race.time
+    bests[selected] = race.time
     try {
-      localStorage.setItem('rift-rush:best:v1', best)
+      localStorage.setItem(race.course.key, race.time)
     } catch {}
     showOptions()
   }
-  $('status').textContent = record ? 'NEW BEST TIME' : 'FINISH'
+  $('status').textContent = race.course.name + (record ? '  //  NEW BEST TIME' : '  //  FINISH')
   $('headline').textContent = race.time.toFixed(2) + ' s'
-  $('rings').textContent = race.rings + ' / ' + gates.length
+  $('rings').textContent = race.rings + ' / ' + race.course.gates.length
   $('perfect').textContent = race.perfect
   $('longest').textContent = race.longest
   $('hits').textContent = race.hits
@@ -92,6 +122,9 @@ window.addEventListener('blur', () => {
 })
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+  if (mode === 'menu' && ['ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2'].includes(e.code)) {
+    selectCourse(e.code === 'ArrowLeft' || e.code === 'Digit1' ? 0 : 1)
+  }
   if (e.code === 'KeyM') toggleSound()
   if (e.code === 'KeyR' && mode !== 'menu') {
     if (mode === 'paused') change('menu')
@@ -163,10 +196,10 @@ function updateHud() {
   $('meter').style.transform = 'scaleX(' + race.speed / TOP_SPEED + ')'
   $('chain').textContent = race.combo
   $('hud').dataset.stage = race.combo >= 8 ? 'hot' : race.combo >= 3 ? 'fast' : 'base'
-  const gate = gates[race.next]
+  const gate = race.course.gates[race.next]
   $('target').hidden = !gate
   if (gate) {
-    $('target').style.left = 50 + (50 * gate.x) / EDGE + '%'
+    $('target').style.left = 50 + (50 * ringX(gate, race.time)) / EDGE + '%'
     $('target').style.width = (100 * (RING_RADIUS - RADIUS)) / EDGE + '%'
   }
   $('ball').style.left = 50 + (50 * race.x) / EDGE + '%'
@@ -189,7 +222,7 @@ function frame(now) {
       accumulator -= STEP
     }
     updateHud()
-    const gate = gates[race.next]
+    const gate = race.course.gates[race.next]
     const approach = gate ? Math.max(0, 1 - (gate.z - race.z) / (race.speed * 0.34)) : 0
     roll(race.speed, race.y, race.vx, approach)
     if (race.z >= FINISH) finish()

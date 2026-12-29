@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { gates, newRace, step, FINISH, STEP, EDGE, BASE_SPEED, TOP_SPEED } from '../src/race.js'
+import {
+  courses,
+  ringX,
+  gates,
+  newRace,
+  step,
+  FINISH,
+  STEP,
+  EDGE,
+  BASE_SPEED,
+  TOP_SPEED,
+} from '../src/race.js'
 
-function drive({ offset = 0, jump = true, idle = false, keys = false } = {}) {
-  const r = newRace()
+function drive({ course = courses[0], offset = 0, jump = true, idle = false, keys = false } = {}) {
+  const r = newRace(course)
   while (r.z < FINISH && r.time < 90) {
-    const gate = gates[r.next]
-    const aim = idle ? 0 : (gate?.x ?? 0) + offset
+    const gate = course.gates[r.next]
+    const aim = idle ? 0 : (gate ? ringX(gate, r.time) : 0) + offset
     const delta = aim - r.x
     const eta = gate ? (gate.z - r.z) / r.speed : 1
     if (!idle && jump && gate?.y > 3 && eta < 0.4 && !r.y) r.buffer = 0.12
@@ -68,4 +79,18 @@ test('finish freezes the timer and score', () => {
     snapshot = { ...r }
   step(r, { steer: 1 })
   assert.deepEqual(r, snapshot)
+})
+
+test('Eclipse sliding gates can be tracked with either input and reward following their motion', () => {
+  const course = courses[1]
+  for (const keys of [false, true]) {
+    const r = drive({ course, keys })
+    assert.equal(r.hits, 0)
+    assert.equal(r.longest, course.gates.length)
+  }
+  const gate = course.gates[1]
+  const r = { ...newRace(course), next: 1, x: gate.x, z: gate.z - 0.01 }
+  assert.ok(Math.abs(ringX(gate, r.time) - gate.x) > 1.15)
+  step(r, { steer: 0 })
+  assert.equal(r.rings, 0)
 })
