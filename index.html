@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080923" />
+    <title>RIFT RUSH — DOPA RIDE</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%231effe3' d='M0 36L16 4H26L10 36ZM15 36L31 4H40L24 36Z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body data-mode="menu">
+    <canvas id="world" aria-label="夜景の中を走る立体コース"></canvas>
+    <div id="shade"></div>
+    <div id="flash"></div>
+    <header>
+      <div class="brand">
+        <svg width="46" height="30" viewBox="0 0 46 30" fill="currentColor">
+          <path d="M0 28 14 2h9L9 28zm13 0L27 2h8L21 28zm12 0L39 2l6 10-9 16z" />
+        </svg>
+        DOPA RIDE
+      </div>
+      <div id="options">
+        <div class="best">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3q0 7 4 7m10-7h4q0 7-4 7m-5 3v5m-4 1h8" />
+          </svg>
+          <span>BEST TIME</span><b id="best">--.--</b><small>s</small>
+        </div>
+        <button class="icon" id="sound" aria-label="効果音を切り替え" title="効果音を切り替え (M)">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
+            <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+            <path class="off" d="m16 9 6 6m0-6-6 6" />
+          </svg>
+        </button>
+        <button class="icon" id="pause" aria-label="一時停止" title="一時停止 (Esc)">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zm9 0h5v16h-5z" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="intro">
+      <div class="kicker"><i></i>TIME ATTACK <span>//</span> 1,740 M</div>
+      <h1 aria-label="RIFT RUSH">
+        <svg viewBox="0 0 505 230" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="ice" x2="0" y2="1">
+              <stop stop-color="#fff" />
+              <stop offset=".58" stop-color="#fff" />
+              <stop offset="1" stop-color="#c5dcff" />
+            </linearGradient>
+            <linearGradient id="aqua" x2="0" y2="1">
+              <stop stop-color="#68fff6" />
+              <stop offset=".4" stop-color="#11ffea" />
+              <stop offset="1" stop-color="#00b2f9" />
+            </linearGradient>
+            <path
+              id="r"
+              fill-rule="evenodd"
+              d="M0 0H94L108 14V53L94 67H82L110 105H69L45 70H35V105H0V47H68L73 42V30L69 26H0Z"
+            />
+          </defs>
+          <g transform="translate(61,2) skewX(-15)">
+            <g fill="url(#ice)">
+              <use href="#r" />
+              <path
+                d="M117 0H155V105H117ZM165 0H270V27H201V43H260V69H201V105H165ZM277 0H401V27H357V105H320V27H277Z"
+              />
+              <path d="M-30 0H5V7H-22ZM-13 12H5V18H-7Z" />
+            </g>
+            <g fill="url(#aqua)" transform="translate(0 114)">
+              <use href="#r" />
+              <path
+                d="M116 0H152V73L157 78H187L192 73V0H228V88L211 105H133L116 88Z
+            M251 0H347V26H274L271 29V36L275 40H333L348 55V90L333 105H235V79H309L312 76V69L309 66H250L235 51V16Z
+            M356 0H392V39H431V0H467V105H431V66H392V105H356Z"
+              />
+              <path d="M-23 0H1V6H-15ZM-26 47H2V53H-18Z" />
+            </g>
+          </g>
+        </svg>
+      </h1>
+      <p>リングの中心を狙って連続加速。<br />障害物をかわし、最速タイムを叩き出せ。</p>
+      <button class="action" id="start"><span class="play"></span>スタート<kbd>SPACE</kbd></button>
+    </main>
+    <footer>
+      <div><kbd>A</kbd><kbd>D</kbd><span>左右移動</span></div>
+      <div><kbd>SPACE</kbd><span>ジャンプ</span></div>
+      <i></i>
+      <div>
+        <svg viewBox="0 0 24 30" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="2" width="18" height="26" rx="9" />
+          <path d="M12 6v6" /></svg
+        ><span>マウスで移動 / クリックでジャンプ</span>
+      </div>
+    </footer>
+    <section id="hud">
+      <div class="timer"><label>TIME</label><b id="time"></b><small>s</small></div>
+      <div class="track">
+        <div id="progress"></div>
+        <span id="remain"></span>
+      </div>
+      <div class="velocity">
+        <b id="speed"></b> <label>KM/H</label>
+        <div><i id="meter"></i></div>
+      </div>
+      <div class="chain"><b id="chain"></b> <label>CHAIN</label></div>
+      <div id="notice"></div>
+      <div id="alignment" aria-hidden="true">
+        <i id="target"></i>
+        <svg id="ball" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="9" fill="white" />
+          <path d="M4 5Q13 5 15 16Q5 15 4 5Z" fill="#14537b" />
+        </svg>
+      </div>
+      <div id="tip">A / D で移動　　SPACE でジャンプ　　R でリトライ</div>
+    </section>
+    <section id="overlay">
+      <div class="panel">
+        <div class="kicker" id="status"></div>
+        <h2 id="headline"></h2>
+        <div id="stats">
+          <div>リング<b id="rings"></b></div>
+          <div>パーフェクト<b id="perfect"></b></div>
+          <div>最大チェイン<b id="longest"></b></div>
+          <div>衝突<b id="hits"></b></div>
+        </div>
+        <button class="action" id="resume">
+          <span class="play"></span><span id="again"></span><kbd>SPACE</kbd>
+        </button>
+        <button id="back">タイトルに戻る</button>
+      </div>
+    </section>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

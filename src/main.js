@@ -1,0 +1,200 @@
+import './style.css'
+import { newRace, step, FINISH, gates, STEP, EDGE, TOP_SPEED, RING_RADIUS, RADIUS } from './race.js'
+import { createView } from './view.js'
+import { enable, effect, roll } from './audio.js'
+
+const $ = (id) => document.getElementById(id)
+const canvas = $('world')
+const draw = createView(canvas)
+const keys = new Set()
+let mode = 'menu',
+  race = newRace(),
+  aim = null
+let best = 0,
+  sound = true
+try {
+  best = Number(localStorage.getItem('rift-rush:best:v1')) || 0
+  sound = localStorage.getItem('rift-rush:sound') !== 'off'
+} catch {
+  /* Storage may be disabled. */
+}
+
+function showOptions() {
+  $('sound').setAttribute('aria-pressed', sound)
+  $('best').textContent = best ? best.toFixed(2) : '--.--'
+}
+showOptions()
+function toggleSound() {
+  sound = !sound
+  enable(sound)
+  showOptions()
+  if (sound) effect('ring')
+  try {
+    localStorage.setItem('rift-rush:sound', sound ? 'on' : 'off')
+  } catch {}
+}
+
+let last = performance.now(),
+  accumulator = 0
+function change(value) {
+  document.activeElement.blur()
+  keys.clear()
+  aim = null
+  mode = document.body.dataset.mode = value
+  last = performance.now()
+  accumulator = 0
+  if (mode !== 'race') roll(0, 0)
+  if (mode === 'menu') race = newRace()
+  if (mode === 'paused') {
+    $('status').textContent = '一時停止'
+    $('headline').textContent = 'PAUSED'
+    $('again').textContent = '再開する'
+  }
+}
+
+function start() {
+  enable(sound)
+  if (mode !== 'paused') {
+    race = newRace()
+    effect('start')
+    for (const el of [$('flash'), $('notice')]) el.getAnimations().forEach((a) => a.cancel())
+    $('notice').textContent = ''
+  }
+  change('race')
+}
+
+function finish() {
+  change('finished')
+  effect('finish')
+  const record = !best || race.time < best
+  if (record) {
+    best = race.time
+    try {
+      localStorage.setItem('rift-rush:best:v1', best)
+    } catch {}
+    showOptions()
+  }
+  $('status').textContent = record ? 'NEW BEST TIME' : 'FINISH'
+  $('headline').textContent = race.time.toFixed(2) + ' s'
+  $('rings').textContent = race.rings + ' / ' + gates.length
+  $('perfect').textContent = race.perfect
+  $('longest').textContent = race.longest
+  $('hits').textContent = race.hits
+  $('again').textContent = 'リトライ'
+}
+
+$('start').onclick = $('resume').onclick = start
+$('back').onclick = () => change('menu')
+$('sound').onclick = toggleSound
+$('pause').onclick = () => change('paused')
+window.addEventListener('blur', () => {
+  if (mode === 'race') change('paused')
+})
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+  if (e.code === 'KeyM') toggleSound()
+  if (e.code === 'KeyR' && mode !== 'menu') {
+    if (mode === 'paused') change('menu')
+    start()
+  }
+  if (e.code === 'Escape') {
+    if (mode === 'race') change('paused')
+    else if (mode === 'paused') start()
+  }
+  if (e.code === 'Space') {
+    e.preventDefault()
+    if (mode === 'race') race.buffer = 0.12
+    else start()
+  }
+  if (mode === 'race' && ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    aim = null
+    keys.add(e.code)
+  }
+})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+canvas.addEventListener('mousemove', (e) => {
+  if (mode === 'race' && !keys.size && e.movementX) {
+    aim = EDGE * ((2 * e.clientX) / innerWidth - 1)
+  }
+})
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0 && mode === 'race') race.buffer = 0.12
+})
+
+function feedback(event) {
+  effect(event, race.combo)
+  if (event === 'land' || event === 'jump') return
+  const hit = event === 'hit',
+    miss = event === 'miss'
+  const notice = $('notice')
+  const perfect = event === 'perfect'
+  const milestone = race.combo === 3 || race.combo === 8
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  notice.dataset.chain = milestone ? race.combo + ' CHAIN' : ''
+  if (race.combo && !reduced) {
+    $('chain').animate([{ scale: 1.38 }, { scale: 1 }], { duration: 280, easing: 'ease-out' })
+  }
+  notice.textContent = hit ? 'CRASH' : miss ? 'MISS' : perfect ? 'PERFECT!' : 'BOOST!'
+  notice.style.color = hit ? '#ff704b' : miss ? '#ffe4c4' : perfect ? '#fff48c' : '#50fff2'
+  notice.getAnimations().forEach((a) => a.cancel())
+  notice.animate(
+    [
+      { opacity: 1, scale: 1.15 },
+      { opacity: 1, scale: 1, offset: 0.28 },
+      { opacity: 0, scale: 0.96 },
+    ],
+    { duration: milestone ? 840 : 680, fill: 'forwards' },
+  )
+  if (!miss && !reduced) {
+    const color = hit ? '#ff154fd8' : race.combo >= 8 ? '#e03bffb8' : '#16fbffb0'
+    $('flash').style.background = 'radial-gradient(ellipse, transparent 40%, ' + color + ')'
+    $('flash').animate([{ opacity: milestone || hit ? 1 : 0.78 }, { opacity: 0 }], {
+      duration: milestone ? 630 : 440,
+      easing: 'ease-out',
+    })
+  }
+}
+
+function updateHud() {
+  $('time').textContent = race.time.toFixed(2)
+  $('remain').textContent = Math.ceil(FINISH - race.z) + ' M'
+  $('progress').style.transform = 'scaleX(' + race.z / FINISH + ')'
+  $('speed').textContent = Math.round(race.speed * 3.6)
+  $('meter').style.transform = 'scaleX(' + race.speed / TOP_SPEED + ')'
+  $('chain').textContent = race.combo
+  $('hud').dataset.stage = race.combo >= 8 ? 'hot' : race.combo >= 3 ? 'fast' : 'base'
+  const gate = gates[race.next]
+  $('target').hidden = !gate
+  if (gate) {
+    $('target').style.left = 50 + (50 * gate.x) / EDGE + '%'
+    $('target').style.width = (100 * (RING_RADIUS - RADIUS)) / EDGE + '%'
+  }
+  $('ball').style.left = 50 + (50 * race.x) / EDGE + '%'
+  $('ball').style.transform = 'translate(-50%, -50%) rotate(' + race.z / RADIUS + 'rad)'
+  const jump = gate?.y > 3 && gate.z - race.z < race.speed * 0.69 && race.y === 0
+  $('tip').textContent = jump ? 'SPACE　ジャンプ！' : 'A / D で移動　　SPACE でジャンプ　　R でリトライ'
+  $('tip').style.opacity = jump || race.time < 4 ? 1 : 0
+}
+
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000))
+  last = now
+  if (mode === 'race') {
+    accumulator += dt
+    const steer =
+      Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    while (accumulator >= STEP && race.z < FINISH) {
+      step(race, { steer, aim }, feedback)
+      accumulator -= STEP
+    }
+    updateHud()
+    const gate = gates[race.next]
+    const approach = gate ? Math.max(0, 1 - (gate.z - race.z) / (race.speed * 0.34)) : 0
+    roll(race.speed, race.y, race.vx, approach)
+    if (race.z >= FINISH) finish()
+  }
+  draw(race, mode === 'menu', now / 1000, dt)
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
