@@ -210,6 +210,30 @@ function feedback(event) {
   }
 }
 
+const guideKey = 'rift-rush:guide-v1'
+let guideDone = false
+try {
+  guideDone = localStorage.getItem(guideKey) === 'done'
+} catch {
+  // Keep completion in memory if storage is blocked.
+}
+
+function firstRunTip(touch, highRing) {
+  if (guideDone) return ''
+  if (race.next >= 5) {
+    guideDone = true
+    try {
+      localStorage.setItem(guideKey, 'done')
+    } catch {}
+    return ''
+  }
+  if (highRing) return touch ? '高いリングは上フリックでジャンプ' : '高いリングは SPACE でジャンプ'
+  if (race.next === 0) return touch ? '左右にスライドしてリングを狙おう' : 'A / D かマウスでリングを狙おう'
+  if (race.next === 1) return '中心を通ると PERFECT！ さらに加速'
+  if (race.next === 4) return 'ミスや衝突でチェインが途切れるよ'
+  return 'リングを連続で通るとチェイン！'
+}
+
 function updateHud() {
   $('time').textContent = race.time.toFixed(2)
   $('remain').textContent = Math.ceil(FINISH - race.z) + ' M'
@@ -226,16 +250,21 @@ function updateHud() {
   }
   $('ball').style.left = 50 + (50 * race.x) / EDGE + '%'
   $('ball').style.transform = 'translate(-50%, -50%) rotate(' + race.z / RADIUS + 'rad)'
-  const jump = gate?.y > 3 && gate.z - race.z < race.speed * 0.69 && race.y === 0
-  if (document.body.classList.contains('touch')) {
-    $('ball').classList.toggle('airborne', race.y > 0)
-    $('tip').classList.toggle('jump-cue', jump)
-    $('tip').textContent = jump ? '↑ 上フリック！' : 'どこでも左右にスライド　↑ 上フリックでジャンプ'
-    $('tip').style.opacity = jump || race.time < 3.2 ? 1 : 0
-    return
-  }
-  $('tip').textContent = jump ? 'SPACE　ジャンプ！' : 'A / D で移動　　SPACE でジャンプ　　R でリトライ'
-  $('tip').style.opacity = jump || race.time < 4 ? 1 : 0
+  const highRing = gate?.y > 3
+  const jump = highRing && gate.z - race.z < race.speed * 0.69 && race.y === 0
+  const touch = document.body.classList.contains('touch')
+  const guide = firstRunTip(touch, highRing)
+  const tip = $('tip')
+  $('ball').classList.toggle('airborne', touch && race.y > 0)
+  tip.classList.toggle('jump-cue', jump)
+  tip.classList.toggle('guiding', Boolean(guide))
+  const controls = touch
+    ? 'どこでも左右にスライド　↑ 上フリックでジャンプ'
+    : 'A / D で移動　　SPACE でジャンプ　　R でリトライ'
+  const cue = touch ? '↑ 上フリック！' : 'SPACE　ジャンプ！'
+  const message = jump ? cue : guide || controls
+  if (tip.textContent !== message) tip.textContent = message
+  tip.style.opacity = jump || guide || race.time < (touch ? 3.2 : 4) ? 1 : 0
 }
 
 function frame(now) {
