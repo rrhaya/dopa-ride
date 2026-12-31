@@ -1,4 +1,5 @@
 import './style.css'
+import { compareTime } from './results.js'
 import {
   newRace,
   step,
@@ -118,6 +119,7 @@ function finish() {
   }
   $('status').textContent = race.course.name + (record ? '  //  NEW BEST TIME' : '  //  FINISH')
   $('headline').textContent = race.time.toFixed(2) + ' s'
+  $('comparison').textContent = compareTime(race.time, best)
   $('rings').textContent = race.rings + ' / ' + race.course.gates.length
   $('perfect').textContent = race.perfect
   $('longest').textContent = race.longest

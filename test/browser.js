@@ -28,6 +28,9 @@ try {
   const screenshot = async (name) => {
     if (process.argv.includes('--screenshots')) await page.screenshot({ path: name + '.png' })
   }
+  const labels = page.locator('#courses button span')
+  assert.deepEqual(await labels.allTextContents(), ['入門 · 固定リング', '上級 · 動くリング'])
+  for (const label of await labels.all()) assert.ok(await label.isVisible())
   if (eclipse) await page.locator('#courses button').last().click()
   await page.locator('#sound').click()
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false')
@@ -105,6 +108,7 @@ try {
   )
   console.log('Chrome finish', result, 'wall time during auto steer:', (Date.now() - begin) / 1000)
   await screenshot('finish')
+  assert.equal(await read('comparison'), '初完走！')
   assert.equal(result.rings, '29 / 29')
   assert.equal(result.hits, '0')
   assert.equal(result.longest, '29')

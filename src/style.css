@@ -152,6 +152,12 @@ button {
   padding: 0.7em 0.25em;
   white-space: nowrap;
 }
+#courses button span {
+  display: block;
+  margin-top: 0.3em;
+  font: 700 max(11px, 0.95em)/1.3 sans-serif;
+  letter-spacing: 0.02em;
+}
 #courses button[aria-pressed='true'],
 #courses button:hover {
   color: var(--accent);
@@ -411,6 +417,17 @@ h2 {
   font: 900 clamp(44px, 8vw, 112px) var(--type);
   transform: skew(-12deg);
   margin: 1vh 0 4vh;
+}
+body[data-mode='finished'] .panel h2 {
+  margin-bottom: 0;
+}
+#comparison {
+  color: var(--accent);
+  font-size: clamp(13px, 2.2vh, 20px);
+  margin: 0.5vh 0 2vh;
+}
+body[data-mode='paused'] #comparison {
+  display: none;
 }
 #stats {
   justify-content: center;
