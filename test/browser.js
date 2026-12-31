@@ -37,6 +37,8 @@ try {
   await page.keyboard.press('m')
   await page.locator('#start').click()
   await waitFor('race')
+  await page.locator('#tip.guiding').waitFor()
+  assert.match(await read('tip'), /マウスでリング/)
   await page.keyboard.down('d')
   await page.waitForTimeout(430)
   await page.keyboard.up('d')
@@ -51,6 +53,7 @@ try {
   await waitFor('race')
   await page.keyboard.press('r')
   await page.waitForFunction(() => document.querySelector('#chain').textContent === '1')
+  assert.match(await read('tip'), /中心.*さらに加速/)
   if (!eclipse) {
     await page.mouse.move(550 * (1 + gates[1].x / EDGE), 390)
     await page.waitForFunction(() => document.querySelector('#chain').textContent === '2')
@@ -124,6 +127,10 @@ try {
   if (eclipse) await page.keyboard.press('2')
   await page.waitForFunction(() => document.getElementById('best').textContent !== '--.--')
   assert.equal(await read('best'), result.best)
+  await page.keyboard.press('Space')
+  await waitFor('race')
+  await page.waitForFunction(() => Number(document.querySelector('#time').textContent) > 0 && Number(document.querySelector('#time').textContent) < 2)
+  assert.match(await read('tip'), /リトライ/)
   assert.deepEqual(errors, [])
   console.log('Input, pause, retry, results, best time persistence and browser errors checked.')
 } finally {

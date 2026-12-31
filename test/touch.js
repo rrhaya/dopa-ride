@@ -174,9 +174,12 @@ try {
       x = gate.x
       await advanceTo(remaining)
       assert.equal(await page.locator('#chain').textContent(), String(i + 1), 'ring ' + (i + 1))
+      if (i === 0) assert.match(await page.locator('#tip').textContent(), /中心.*さらに加速/)
+      if (i === 1) assert.match(await page.locator('#tip').textContent(), /連続.*チェイン/)
       if (i === firstHigh) assert.equal(await page.locator('#notice').textContent(), 'PERFECT!')
     }
     await touch('touchEnd')
+    assert.equal(await page.locator('#tip.guiding').count(), 0)
     if (portrait) {
       await advanceTo(0)
       await waitMode('finished')
@@ -189,6 +192,7 @@ try {
       assert.equal(await page.locator('#chain').textContent(), '0')
       assert.equal(await airborne(), 0)
       assert.equal(await position(), 50)
+      assert.equal(await page.locator('#tip.guiding').count(), 0)
       await touch('touchStart', middle(0))
       await touch('touchMove', finger(1, width / 2, height / 2 - 36))
       await page.clock.fastForward(80)

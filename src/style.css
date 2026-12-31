@@ -875,3 +875,16 @@ body[data-mode='race'] #world {
     width: 5vw;
   }
 }
+
+body:not(.touch) #tip:is(.guiding, .jump-cue) {
+  display: block;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #040725cf;
+}
+@media (max-width: 640px), (max-height: 440px) {
+  body:not(.touch) #tip:is(.guiding, .jump-cue) {
+    bottom: 24%;
+    font-size: 12px;
+  }
+}
