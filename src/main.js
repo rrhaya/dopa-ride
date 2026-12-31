@@ -228,10 +228,10 @@ function updateHud() {
   $('ball').style.transform = 'translate(-50%, -50%) rotate(' + race.z / RADIUS + 'rad)'
   const jump = gate?.y > 3 && gate.z - race.z < race.speed * 0.69 && race.y === 0
   if (document.body.classList.contains('touch')) {
-    $('steer-pad').style.setProperty('--position', race.x / EDGE)
-    $('jump-pad').classList.toggle('ready', jump)
-    $('tip').textContent = jump ? 'ジャンプ！' : ''
-    $('tip').style.opacity = jump ? 1 : 0
+    $('ball').classList.toggle('airborne', race.y > 0)
+    $('tip').classList.toggle('jump-cue', jump)
+    $('tip').textContent = jump ? '↑ 上フリック！' : 'どこでも左右にスライド　↑ 上フリックでジャンプ'
+    $('tip').style.opacity = jump || race.time < 3.2 ? 1 : 0
     return
   }
   $('tip').textContent = jump ? 'SPACE　ジャンプ！' : 'A / D で移動　　SPACE でジャンプ　　R でリトライ'
