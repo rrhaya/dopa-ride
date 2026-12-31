@@ -8,14 +8,14 @@ export function seeded(seed) {
 }
 
 // Paint the distant sky once per viewport. Everything in front uses the 3D camera.
-export function sky(aspect, menu, night) {
+export function sky(aspect, menu, night, lift = 0) {
   const canvas = document.createElement('canvas')
   const h = (canvas.height = 1200)
   const w = (canvas.width = Math.min(4096, Math.round(h * aspect)))
   const ctx = canvas.getContext('2d')
   const rand = seeded(52)
   const cx = w * (menu ? 0.699 : 0.5)
-  const cy = h * 0.373
+  const cy = h * (0.373 - lift)
   const radius = Math.min(h * 0.157, w * 0.215)
   function fill(gradient, stops) {
     stops.forEach(([at, color]) => gradient.addColorStop(at, color))

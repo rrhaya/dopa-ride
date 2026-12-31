@@ -156,26 +156,35 @@ export function createView(canvas) {
     roll = 0,
     bounce = 0,
     airborne = false
+  let wasPortraitTouch = false
   function render(r, menu, t, dt) {
     const night = r.course === courses[1]
     const gates = r.course.gates
+    // Keep the sky, camera and speed lines aligned in tall race viewports.
+    const portraitTouch = innerHeight >= innerWidth && document.body.classList.contains('touch')
+    const lift = portraitTouch && !menu ? Math.min(0.085, (1 - innerWidth / innerHeight) * 0.16) : 0
     if (
       r.course !== previousCourse ||
       width !== innerWidth ||
       height !== innerHeight ||
+      portraitTouch !== wasPortraitTouch ||
       menu !== wasMenu
     ) {
       width = innerWidth
       height = innerHeight
       wasMenu = menu
+      wasPortraitTouch = portraitTouch
       previousCourse = r.course
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65, Math.sqrt(3200000 / (width * height))))
       renderer.setSize(width, height, false)
       camera.aspect = width / height
       scene.background?.dispose()
-      scene.background = sky(camera.aspect, menu && camera.aspect > 1, night)
+      scene.background = sky(camera.aspect, menu && camera.aspect > 1, night, lift)
     }
     const wide = camera.aspect > 1
+    // Keep the horizon above the thumb area. Widen the narrowest phone views
+    // enough to see the neighbouring lanes while approaching a gate.
+    const extraFov = portraitTouch && !menu ? Math.max(0, (0.65 - camera.aspect) * 42) : 0
     const speed = (r.speed - 32) / 23
     const motion = !menu && !reduced.matches
     const stage = r.combo >= 8 ? 1 : r.combo >= 3 ? 0.5 : 0
@@ -198,10 +207,10 @@ export function createView(canvas) {
     camera.rotation.set(menu ? -0.052 : -0.044 - r.y * 0.052, 0, roll)
     camera.fov =
       (menu ? 64 : 68 + speed * 8 + (motion ? 3 * r.boost + kick * (5 + 2 * stage) : 0)) +
-      (wide ? 0 : 12)
-    camera.setViewOffset(width, height, menu && wide ? -width * 0.106 : 0, 0, width, height)
+      (wide ? 0 : 12) + extraFov
+    camera.setViewOffset(width, height, menu && wide ? -width * 0.106 : 0, height * lift, width, height)
     demo.visible = menu && !night
-    demoWall.visible = menu
+    demoWall.visible = menu && !portraitTouch
     slidingDemo.visible = menu && night
     demo.position.set(wide ? 0.66 : 0, 2.07, -10.6)
     slidingDemo.position.copy(demo.position)
@@ -216,7 +225,7 @@ export function createView(canvas) {
     trails.gold.value = r.centered ? 1 : 0
     trails.stage.value = stage
     trails.aspect.value = camera.aspect
-    trails.horizon.value = -camera.rotation.x / Math.tan((camera.fov * Math.PI) / 360)
+    trails.horizon.value = 2 * lift - camera.rotation.x / Math.tan((camera.fov * Math.PI) / 360)
     road.stage.value = stage
     road.pulse.value = kick
     road.player.value = r.x
@@ -237,7 +246,7 @@ export function createView(canvas) {
       menu ? 10.6 : next ? next.z - distance : -50,
     )
     road.boost.value = r.boost
-    const blocks = menu ? [{ x: 6.32, w: 3.1 }] : next?.blocks
+    const blocks = menu ? (portraitTouch ? [] : [{ x: 6.32, w: 3.1 }]) : next?.blocks
     road.wall.value.set(
       blocks?.[0]?.x ?? 90,
       blocks?.[1]?.x ?? 90,
